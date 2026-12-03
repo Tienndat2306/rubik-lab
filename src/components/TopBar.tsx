@@ -1,3 +1,5 @@
+import { UI, type Lang } from '../i18n'
+
 export type AppTab = 'input' | 'solve' | 'practice' | 'guide'
 export type Theme = 'dark' | 'light'
 
@@ -7,10 +9,23 @@ type Props = {
   canGuide: boolean
   theme: Theme
   onToggleTheme: () => void
+  lang: Lang
+  onToggleLang: () => void
   ready: boolean
 }
 
-export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Props) {
+export function TopBar({
+  tab,
+  onTab,
+  canGuide,
+  theme,
+  onToggleTheme,
+  lang,
+  onToggleLang,
+  ready,
+}: Props) {
+  const t = UI[lang]
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -26,7 +41,7 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
           <span className="logo-pill">Lab</span>
         </div>
 
-        <nav className="tabs" aria-label="Điều hướng chính">
+        <nav className="tabs" aria-label={t.navLabel}>
           <button
             className={'tab' + (tab === 'input' ? ' on' : '')}
             onClick={() => onTab('input')}
@@ -37,7 +52,7 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
               <rect x="3" y="14" width="7" height="7" rx="1" />
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
-            Nhập màu
+            {t.tabs.input}
           </button>
 
           <button
@@ -48,7 +63,7 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polygon points="5 3 19 12 5 21 5 3" />
             </svg>
-            Hướng dẫn giải
+            {t.tabs.solve}
           </button>
 
           <button
@@ -60,7 +75,7 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
               <path d="M12 9v4l2 2" />
               <path d="M9 2h6" />
             </svg>
-            Luyện tập
+            {t.tabs.practice}
           </button>
 
           <button
@@ -71,22 +86,36 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
               <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
               <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
             </svg>
-            Công thức &amp; Quy tắc
+            {t.tabs.guide}
           </button>
         </nav>
       </div>
 
       <div className="topbar-right">
-        <span className={'status-pill' + (ready ? ' ok' : '')} title="Trạng thái bộ giải trong trình duyệt">
+        <span className={'status-pill' + (ready ? ' ok' : '')} title={t.solverStatusTitle}>
           <span className="status-dot" />
-          {ready ? 'Bộ giải sẵn sàng' : 'Đang khởi tạo...'}
+          {ready ? t.solverReady : t.solverInit}
         </span>
 
         <button
           className="icon-btn"
+          onClick={onToggleLang}
+          aria-label={t.switchLangAria}
+          title={t.switchLangAria}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+          <span>{lang.toUpperCase()}</span>
+        </button>
+
+        <button
+          className="icon-btn"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-          title={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+          aria-label={theme === 'dark' ? t.toLightAria : t.toDarkAria}
+          title={theme === 'dark' ? t.toLightAria : t.toDarkAria}
         >
           {theme === 'dark' ? (
             <>
@@ -94,14 +123,14 @@ export function TopBar({ tab, onTab, canGuide, theme, onToggleTheme, ready }: Pr
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
-              <span>Sáng</span>
+              <span>{t.themeLight}</span>
             </>
           ) : (
             <>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
-              <span>Tối</span>
+              <span>{t.themeDark}</span>
             </>
           )}
         </button>

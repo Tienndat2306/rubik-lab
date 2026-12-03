@@ -1,7 +1,9 @@
 import { describeMove } from '../cube/notation'
 import type { SolutionStage, SolutionStep } from '../cube/solution'
+import { UI, tText, type Lang } from '../i18n'
 
 type Props = {
+  lang: Lang
   index: number
   moves: string[]
   steps?: SolutionStep[]
@@ -10,35 +12,32 @@ type Props = {
   onNext: () => void
 }
 
-export function StepCard({ index, moves, steps = [], stages = [], onPrev, onNext }: Props) {
+export function StepCard({ lang, index, moves, steps = [], stages = [], onPrev, onNext }: Props) {
+  const t = UI[lang]
   const n = moves.length
-  const info = index > 0 ? describeMove(moves[index - 1]) : null
+  const info = index > 0 ? describeMove(moves[index - 1], lang) : null
   const stepMeta = index > 0 ? steps[index - 1] : null
   const stage = stepMeta ? stages[stepMeta.stageIndex] : stages[0]
 
-  const title = info ? info.title : n === 0 ? 'Rubik đã được giải' : 'Trạng thái ban đầu'
-  const body = info
-    ? info.body
-    : n === 0
-      ? 'Các mặt đã đồng màu, bạn không cần xoay thêm.'
-      : `Đặt Rubik giống hình bên cạnh. Lời giải gồm ${n} nước, bấm Tiếp để xem nước đầu tiên.`
+  const title = info ? info.title : n === 0 ? t.solvedTitle : t.initialTitle
+  const body = info ? info.body : n === 0 ? t.solvedBody : t.initialBody(n)
 
   return (
     <section className="card step" aria-live="polite">
       <header>
         <span className="kicker">
           {stage && stages.length > 1
-            ? `${stage.title} · BƯỚC ${index}/${n}`
-            : `BƯỚC ${index} / ${n}`}
+            ? t.stepStageKicker(tText(stage.title, lang), index, n)
+            : t.stepKicker(index, n)}
         </span>
-        <span className="badge">{info ? info.notation : 'BẮT ĐẦU'}</span>
+        <span className="badge">{info ? info.notation : t.startBadge}</span>
       </header>
       <h2>{title}</h2>
       <p>{body}</p>
 
       {stepMeta?.formula && (
         <div className="formula-chip-row">
-          <span className="kicker">CÔNG THỨC ĐANG DÙNG</span>
+          <span className="kicker">{t.activeFormula}</span>
           <code>{stepMeta.formula}</code>
         </div>
       )}
@@ -53,18 +52,18 @@ export function StepCard({ index, moves, steps = [], stages = [], onPrev, onNext
             </svg>
           </span>
           <div className="tip-body">
-            <b>{stepMeta?.reason ? 'HIỂU LÀ' : 'LƯU Ý'}</b>
-            <span>{stepMeta?.reason ?? info?.tip}</span>
+            <b>{stepMeta?.reason ? t.insightLabel : t.noteLabel}</b>
+            <span>{stepMeta?.reason ? tText(stepMeta.reason, lang) : info?.tip}</span>
           </div>
         </div>
       )}
 
       <div className="actions">
         <button className="btn" onClick={onPrev} disabled={index === 0}>
-          ← Quay lại
+          {t.prevBtn}
         </button>
         <button className="btn primary" onClick={onNext} disabled={index >= n}>
-          {index >= n ? 'Đã hoàn thành' : `Tiếp: ${moves[index]} →`}
+          {index >= n ? t.doneBtn : t.nextBtn(moves[index])}
         </button>
       </div>
     </section>

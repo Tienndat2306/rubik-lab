@@ -1,5 +1,6 @@
 import { applyMove } from './moves'
 import { SOLVED, type Face } from './facelets'
+import type { LocalizedText } from '../i18n'
 import type { SolutionResult, SolutionStage, SolutionStep } from './solution'
 
 /**
@@ -8,9 +9,7 @@ import type { SolutionResult, SolutionStage, SolutionStep } from './solution'
  */
 
 type SideFace = 'F' | 'R' | 'B' | 'L'
-const SIDE_CW: SideFace[] = ['F', 'L', 'B', 'R'] // xoay theo chiều D (nhìn từ trên xuống: F->R->B->L là D', F->L->B->R là D? Ta sẽ dùng bảng ánh xạ rõ ràng)
 
-// Xoay tên mặt quanh trục Y (nhìn từ trên U xuống, bước k*90° theo chiều kim đồng hồ: F -> L -> B -> R)
 const Y_ROT: Record<SideFace, SideFace[]> = {
   F: ['F', 'R', 'B', 'L'],
   R: ['R', 'B', 'L', 'F'],
@@ -35,7 +34,6 @@ function rotAlg(alg: string, k: number): string[] {
     .map((m) => rotMove(m, k))
 }
 
-// Chỉ số facelet của 12 cạnh (cặp [ô1, ô2])
 const EDGES: { name: string; idx: [number, number]; colors: [Face, Face] }[] = [
   { name: 'UR', idx: [5, 10], colors: ['U', 'R'] },
   { name: 'UF', idx: [7, 19], colors: ['U', 'F'] },
@@ -51,7 +49,6 @@ const EDGES: { name: string; idx: [number, number]; colors: [Face, Face] }[] = [
   { name: 'BR', idx: [48, 14], colors: ['B', 'R'] },
 ]
 
-// Chỉ số facelet của 8 góc (bộ 3 [U/D, mặt1, mặt2])
 const CORNERS: { name: string; idx: [number, number, number]; colors: [Face, Face, Face] }[] = [
   { name: 'URF', idx: [8, 9, 20], colors: ['U', 'R', 'F'] },
   { name: 'UFL', idx: [6, 18, 38], colors: ['U', 'F', 'L'] },
@@ -99,7 +96,6 @@ function edgeHasColors(state: string, slotName: string, a: Face, b: Face): boole
   return (c0 === a && c1 === b) || (c0 === b && c1 === a)
 }
 
-/** BFS nhỏ tìm dãy nước ngắn nhất thoả mãn điều kiện mục tiêu. */
 function bfs(
   start: string,
   goal: (s: string) => boolean,
@@ -127,7 +123,7 @@ function bfs(
       }
     }
   }
-  throw new Error('Không tìm thấy bước giải Beginner cho trạng thái hiện tại.')
+  throw new Error('Could not find a Beginner step for this state.')
 }
 
 class Builder {
@@ -140,7 +136,7 @@ class Builder {
     this.state = start
   }
 
-  beginStage(id: string, title: string, goal: string) {
+  beginStage(id: string, title: LocalizedText, goal: LocalizedText) {
     this.curStage = this.stages.length
     this.stages.push({
       id,
@@ -158,7 +154,7 @@ class Builder {
     }
   }
 
-  push(moves: string[], formula?: string, reason?: string) {
+  push(moves: string[], formula?: string, reason?: LocalizedText) {
     for (const m of moves) {
       this.state = applyMove(this.state, m)
       this.steps.push({
@@ -171,19 +167,22 @@ class Builder {
   }
 }
 
-/** Giai đoạn 1: Dấu cộng trắng ở mặt U (UF, UR, UB, UL). */
+/** Stage 1: White Cross on U */
 function solveWhiteCross(b: Builder) {
   b.beginStage(
     'white-cross',
-    '01. Dấu cộng trắng',
-    'Đưa 4 viên cạnh có màu trắng lên mặt trên (U) sao cho khớp màu với 4 tâm xung quanh.',
+    { vi: '01. Dấu cộng trắng', en: '01. White Cross' },
+    {
+      vi: 'Đưa 4 viên cạnh có màu trắng lên mặt trên (U) sao cho khớp màu với 4 tâm xung quanh.',
+      en: 'Place all 4 white edges on the Up (U) face matching their adjacent side centers.',
+    },
   )
   const crossEdges = ['UF', 'UR', 'UB', 'UL']
-  const edgeLabel: Record<string, string> = {
-    UF: 'Trắng–Xanh lá',
-    UR: 'Trắng–Đỏ',
-    UB: 'Trắng–Xanh dương',
-    UL: 'Trắng–Cam',
+  const edgeLabel: Record<string, LocalizedText> = {
+    UF: { vi: 'Trắng–Xanh lá', en: 'White–Green' },
+    UR: { vi: 'Trắng–Đỏ', en: 'White–Red' },
+    UB: { vi: 'Trắng–Xanh dương', en: 'White–Blue' },
+    UL: { vi: 'Trắng–Cam', en: 'White–Orange' },
   }
 
   for (let i = 0; i < crossEdges.length; i++) {
@@ -191,7 +190,6 @@ function solveWhiteCross(b: Builder) {
     const keep = crossEdges.slice(0, i)
     if (isEdgeSolved(b.state, target)) continue
 
-    // Chỉ theo dõi các ô thuộc cạnh cần giữ và vị trí của viên target
     const targetColors = EDGES.find((e) => e.name === target)!.colors
     const keyFn = (s: string) => {
       const kept = keep.map((name) => {
@@ -220,21 +218,23 @@ function solveWhiteCross(b: Builder) {
       6,
       keyFn,
     )
-    b.push(
-      path,
-      path.join(' '),
-      `Đưa cạnh ${edgeLabel[target]} lên đúng vị trí dấu cộng trắng mà không làm lệch các cạnh trắng đã xếp.`,
-    )
+    b.push(path, path.join(' '), {
+      vi: `Đưa cạnh ${edgeLabel[target].vi} lên đúng vị trí dấu cộng trắng mà không làm lệch các cạnh trắng đã xếp.`,
+      en: `Move the ${edgeLabel[target].en} edge into the white cross without disturbing previously solved white edges.`,
+    })
   }
   b.endStage()
 }
 
-/** Giai đoạn 2: 4 góc trắng hoàn thành tầng 1 (URF, UBR, ULB, UFL). */
+/** Stage 2: White Corners (First Layer) */
 function solveWhiteCorners(b: Builder) {
   b.beginStage(
     'white-corners',
-    '02. 4 góc tầng 1',
-    'Đưa 4 viên góc trắng về đúng góc mặt trên bằng công thức lặp R\' D\' R D (và biến thể tương ứng từng góc).',
+    { vi: '02. 4 góc tầng 1', en: '02. White Corners' },
+    {
+      vi: "Đưa 4 viên góc trắng về đúng góc mặt trên bằng công thức lặp R' D' R D.",
+      en: "Insert all 4 white corners into the top layer using the repeated R' D' R D trigger.",
+    },
   )
 
   const targets: {
@@ -242,12 +242,12 @@ function solveWhiteCorners(b: Builder) {
     dSlot: string
     colors: [Face, Face, Face]
     rotK: number
-    label: string
+    label: LocalizedText
   }[] = [
-    { uSlot: 'URF', dSlot: 'DFR', colors: ['U', 'R', 'F'], rotK: 0, label: 'Trắng–Đỏ–Xanh lá' },
-    { uSlot: 'UBR', dSlot: 'DRB', colors: ['U', 'B', 'R'], rotK: 1, label: 'Trắng–Xanh dương–Đỏ' },
-    { uSlot: 'ULB', dSlot: 'DBL', colors: ['U', 'L', 'B'], rotK: 2, label: 'Trắng–Cam–Xanh dương' },
-    { uSlot: 'UFL', dSlot: 'DLF', colors: ['U', 'F', 'L'], rotK: 3, label: 'Trắng–Xanh lá–Cam' },
+    { uSlot: 'URF', dSlot: 'DFR', colors: ['U', 'R', 'F'], rotK: 0, label: { vi: 'Trắng–Đỏ–Xanh lá', en: 'White–Red–Green' } },
+    { uSlot: 'UBR', dSlot: 'DRB', colors: ['U', 'B', 'R'], rotK: 1, label: { vi: 'Trắng–Xanh dương–Đỏ', en: 'White–Blue–Red' } },
+    { uSlot: 'ULB', dSlot: 'DBL', colors: ['U', 'L', 'B'], rotK: 2, label: { vi: 'Trắng–Cam–Xanh dương', en: 'White–Orange–Blue' } },
+    { uSlot: 'UFL', dSlot: 'DLF', colors: ['U', 'F', 'L'], rotK: 3, label: { vi: 'Trắng–Xanh lá–Cam', en: 'White–Green–Orange' } },
   ]
 
   const uSlots = ['URF', 'UBR', 'ULB', 'UFL']
@@ -256,57 +256,50 @@ function solveWhiteCorners(b: Builder) {
   for (const t of targets) {
     if (isCornerSolved(b.state, t.uSlot)) continue
 
-    // Nếu viên góc đang kẹt ở tầng U (sai chỗ hoặc sai hướng), đẩy xuống tầng D bằng trigger của ô đó
     const stuckSlot = uSlots.find((slot) => cornerHasColors(b.state, slot, t.colors))
     if (stuckSlot) {
       const popAlg = rotAlg("R' D' R D", uSlotRot[stuckSlot])
-      b.push(
-        popAlg,
-        popAlg.join(' '),
-        `Viên góc ${t.label} đang nằm sai ở tầng trên — dùng công thức ${popAlg.join(' ')} để đưa nó xuống tầng dưới.`,
-      )
+      b.push(popAlg, popAlg.join(' '), {
+        vi: `Viên góc ${t.label.vi} đang nằm sai ở tầng trên — dùng công thức ${popAlg.join(' ')} để đưa nó xuống tầng dưới.`,
+        en: `The ${t.label.en} corner is stuck in the top layer — use ${popAlg.join(' ')} to pop it down to the bottom layer.`,
+      })
     }
 
-    // Xoay tầng D để đưa viên góc về ngay dưới ô đích (dSlot)
     for (const dm of [[], ['D'], ["D'"], ['D2']]) {
       const test = dm.reduce((st, m) => applyMove(st, m), b.state)
       if (cornerHasColors(test, t.dSlot, t.colors)) {
         if (dm.length) {
-          b.push(
-            dm,
-            dm.join(' '),
-            `Xoay mặt dưới để đặt góc ${t.label} ngay bên dưới vị trí đích ở tầng 1.`,
-          )
+          b.push(dm, dm.join(' '), {
+            vi: `Xoay mặt dưới để đặt góc ${t.label.vi} ngay bên dưới vị trí đích ở tầng 1.`,
+            en: `Turn the bottom face to position the ${t.label.en} corner directly beneath its target slot.`,
+          })
         }
         break
       }
     }
 
-    // Lặp công thức R' D' R D (đã xoay theo góc) tối đa 5 lần cho đến khi góc khớp hoàn toàn
     const insertAlg = rotAlg("R' D' R D", t.rotK)
     for (let rep = 0; rep < 5 && !isCornerSolved(b.state, t.uSlot); rep++) {
-      b.push(
-        insertAlg,
-        insertAlg.join(' '),
-        `Lặp công thức ${insertAlg.join(' ')} để nhét góc ${t.label} lên tầng 1 mà không làm hỏng dấu cộng trắng.`,
-      )
+      b.push(insertAlg, insertAlg.join(' '), {
+        vi: `Lặp công thức ${insertAlg.join(' ')} để nhét góc ${t.label.vi} lên tầng 1 mà không làm hỏng dấu cộng trắng.`,
+        en: `Repeat ${insertAlg.join(' ')} to insert and orient the ${t.label.en} corner while preserving the white cross.`,
+      })
     }
   }
   b.endStage()
 }
 
-/** Giai đoạn 3: 4 cạnh tầng 2 (FR, BR, BL, FL). */
+/** Stage 3: Middle Layer Edges */
 function solveMiddleLayer(b: Builder) {
   b.beginStage(
     'middle-layer',
-    '03. 4 cạnh tầng 2',
-    'Đưa 4 viên cạnh không chứa màu vàng vào đúng vị trí tầng giữa mà không làm xáo trộn tầng 1.',
+    { vi: '03. 4 cạnh tầng 2', en: '03. Middle Layer' },
+    {
+      vi: 'Đưa 4 viên cạnh không chứa màu vàng vào đúng vị trí tầng giữa mà không làm xáo trộn tầng 1.',
+      en: 'Insert the 4 non-yellow edges into the middle layer without disturbing the first layer.',
+    },
   )
 
-  // Với U (Trắng) ở trên, D (Vàng) ở dưới:
-  // Khi nhìn mặt F (rotK = 0), ô đích là FR (bên phải F):
-  // - Đưa cạnh từ DF (màu F ở F, màu R ở D) lên FR: D' R' D R D F D' F'
-  // - Đưa cạnh từ DR (màu R ở R, màu F ở D) lên FR: D F D' F' D' R' D R
   const middleTargets: {
     slot: string
     a: Face
@@ -314,12 +307,12 @@ function solveMiddleLayer(b: Builder) {
     rotK: number
     dfSlot: string
     drSlot: string
-    label: string
+    label: LocalizedText
   }[] = [
-    { slot: 'FR', a: 'F', bFace: 'R', rotK: 0, dfSlot: 'DF', drSlot: 'DR', label: 'Xanh lá–Đỏ' },
-    { slot: 'BR', a: 'R', bFace: 'B', rotK: 1, dfSlot: 'DR', drSlot: 'DB', label: 'Đỏ–Xanh dương' },
-    { slot: 'BL', a: 'B', bFace: 'L', rotK: 2, dfSlot: 'DB', drSlot: 'DL', label: 'Xanh dương–Cam' },
-    { slot: 'FL', a: 'L', bFace: 'F', rotK: 3, dfSlot: 'DL', drSlot: 'DF', label: 'Cam–Xanh lá' },
+    { slot: 'FR', a: 'F', bFace: 'R', rotK: 0, dfSlot: 'DF', drSlot: 'DR', label: { vi: 'Xanh lá–Đỏ', en: 'Green–Red' } },
+    { slot: 'BR', a: 'R', bFace: 'B', rotK: 1, dfSlot: 'DR', drSlot: 'DB', label: { vi: 'Đỏ–Xanh dương', en: 'Red–Blue' } },
+    { slot: 'BL', a: 'B', bFace: 'L', rotK: 2, dfSlot: 'DB', drSlot: 'DL', label: { vi: 'Xanh dương–Cam', en: 'Blue–Orange' } },
+    { slot: 'FL', a: 'L', bFace: 'F', rotK: 3, dfSlot: 'DL', drSlot: 'DF', label: { vi: 'Cam–Xanh lá', en: 'Orange–Green' } },
   ]
 
   const slotRotMap: Record<string, number> = { FR: 0, BR: 1, BL: 2, FL: 3 }
@@ -328,33 +321,31 @@ function solveMiddleLayer(b: Builder) {
   for (const t of middleTargets) {
     if (isEdgeSolved(b.state, t.slot)) continue
 
-    // Nếu cạnh đang kẹt ở tầng giữa (sai ô hoặc bị lật), đẩy nó xuống tầng D
     const stuck = middleSlots.find((sl) => edgeHasColors(b.state, sl, t.a, t.bFace))
     if (stuck) {
       const pop = rotAlg("D' R' D R D F D' F'", slotRotMap[stuck])
-      b.push(
-        pop,
-        pop.join(' '),
-        `Cạnh ${t.label} đang kẹt ở tầng 2 — dùng công thức chèn cạnh để đẩy nó xuống tầng dưới trước.`,
-      )
+      b.push(pop, pop.join(' '), {
+        vi: `Cạnh ${t.label.vi} đang kẹt ở tầng 2 — dùng công thức chèn cạnh để đẩy nó xuống tầng dưới trước.`,
+        en: `The ${t.label.en} edge is stuck in the middle layer — pop it out to the bottom layer first.`,
+      })
     }
 
-    // Xoay tầng D để đặt cạnh vào dfSlot (nếu mặt bên khớp a) hoặc drSlot (nếu mặt bên khớp bFace)
     let inserted = false
     for (const dm of [[], ['D'], ["D'"], ['D2']]) {
       const test = dm.reduce((st, m) => applyMove(st, m), b.state)
       const eDf = EDGES.find((x) => x.name === t.dfSlot)!
-      // eDf.idx = [D-facelet, side-facelet]
       if (test[eDf.idx[1]] === t.a && test[eDf.idx[0]] === t.bFace) {
         if (dm.length) {
-          b.push(dm, dm.join(' '), `Xoay tầng dưới để căn màu cạnh ${t.label} trùng với tâm mặt bên.`)
+          b.push(dm, dm.join(' '), {
+            vi: `Xoay tầng dưới để căn màu cạnh ${t.label.vi} trùng với tâm mặt bên.`,
+            en: `Turn the bottom face to align the ${t.label.en} edge with its matching side center.`,
+          })
         }
         const alg = rotAlg("D' R' D R D F D' F'", t.rotK)
-        b.push(
-          alg,
-          alg.join(' '),
-          `Chèn cạnh ${t.label} từ tầng dưới lên khe phải ở tầng 2 bằng công thức ${alg.join(' ')}.`,
-        )
+        b.push(alg, alg.join(' '), {
+          vi: `Chèn cạnh ${t.label.vi} từ tầng dưới lên khe phải ở tầng 2 bằng công thức ${alg.join(' ')}.`,
+          en: `Insert the ${t.label.en} edge into the right middle-layer slot using ${alg.join(' ')}.`,
+        })
         inserted = true
         break
       }
@@ -362,35 +353,39 @@ function solveMiddleLayer(b: Builder) {
       const eDr = EDGES.find((x) => x.name === t.drSlot)!
       if (test[eDr.idx[1]] === t.bFace && test[eDr.idx[0]] === t.a) {
         if (dm.length) {
-          b.push(dm, dm.join(' '), `Xoay tầng dưới để căn màu cạnh ${t.label} trùng với tâm mặt bên.`)
+          b.push(dm, dm.join(' '), {
+            vi: `Xoay tầng dưới để căn màu cạnh ${t.label.vi} trùng với tâm mặt bên.`,
+            en: `Turn the bottom face to align the ${t.label.en} edge with its matching side center.`,
+          })
         }
         const alg = rotAlg("D F D' F' D' R' D R", t.rotK)
-        b.push(
-          alg,
-          alg.join(' '),
-          `Chèn cạnh ${t.label} từ tầng dưới lên khe trái ở tầng 2 bằng công thức ${alg.join(' ')}.`,
-        )
+        b.push(alg, alg.join(' '), {
+          vi: `Chèn cạnh ${t.label.vi} từ tầng dưới lên khe trái ở tầng 2 bằng công thức ${alg.join(' ')}.`,
+          en: `Insert the ${t.label.en} edge into the left middle-layer slot using ${alg.join(' ')}.`,
+        })
         inserted = true
         break
       }
     }
 
     if (!inserted) {
-      throw new Error(`Không chèn được cạnh tầng 2: ${t.slot}`)
+      throw new Error(`Could not insert middle edge: ${t.slot}`)
     }
   }
   b.endStage()
 }
 
-/** Giai đoạn 4: Dấu cộng vàng ở mặt D (lật 4 cạnh tầng dưới sao cho màu vàng hướng xuống D). */
+/** Stage 4: Yellow Cross on D */
 function solveYellowCross(b: Builder) {
   b.beginStage(
     'yellow-cross',
-    '04. Dấu cộng vàng',
-    'Tạo chữ thập vàng ở mặt dưới (D) bằng công thức F L D L\' D\' F\' (chưa cần khớp màu cạnh bên).',
+    { vi: '04. Dấu cộng vàng', en: '04. Yellow Cross' },
+    {
+      vi: "Tạo chữ thập vàng ở mặt dưới (D) bằng công thức F L D L' D' F' (chưa cần khớp màu cạnh bên).",
+      en: "Form a yellow cross on the Down (D) face using F L D L' D' F'.",
+    },
   )
 
-  // 4 ô cạnh trên mặt D: DF(28), DR(32), DB(34), DL(30)
   const isCross = (s: string) => s[28] === 'D' && s[32] === 'D' && s[34] === 'D' && s[30] === 'D'
 
   for (let guard = 0; guard < 6 && !isCross(b.state); guard++) {
@@ -402,43 +397,58 @@ function solveYellowCross(b: Builder) {
 
     if (count === 0) {
       const alg = ['F', 'L', 'D', "L'", "D'", "F'"]
-      b.push(alg, alg.join(' '), 'Chưa có cạnh vàng nào đúng hướng (dạng Chấm) — áp dụng F L D L\' D\' F\' để tạo góc chữ L.')
+      b.push(alg, alg.join(' '), {
+        vi: "Chưa có cạnh vàng nào đúng hướng (dạng Chấm) — áp dụng F L D L' D' F' để tạo góc chữ L.",
+        en: "Dot pattern (0 yellow edges) — apply F L D L' D' F' to form an L-shape.",
+      })
     } else if ((l && r) || (f && bk)) {
-      // Dạng Đường thẳng: cần đặt đường thẳng nằm ngang (L-R) trước khi chạy F L D L' D' F'
       if (f && bk) {
-        b.push(['D'], 'D', 'Xoay mặt dưới để đặt đường thẳng vàng nằm ngang trước khi áp dụng công thức.')
+        b.push(['D'], 'D', {
+          vi: 'Xoay mặt dưới để đặt đường thẳng vàng nằm ngang trước khi áp dụng công thức.',
+          en: 'Turn the bottom face so the yellow line lies horizontally before applying the formula.',
+        })
       }
       const alg = ['F', 'L', 'D', "L'", "D'", "F'"]
-      b.push(alg, alg.join(' '), 'Dạng Đường thẳng — áp dụng F L D L\' D\' F\' để hoàn thành dấu cộng vàng.')
+      b.push(alg, alg.join(' '), {
+        vi: "Dạng Đường thẳng — áp dụng F L D L' D' F' để hoàn thành dấu cộng vàng.",
+        en: "Line pattern — apply F L D L' D' F' to complete the yellow cross.",
+      })
     } else {
-      // Dạng Chữ L (2 cạnh kề nhau): công thức F L D L' D' F' biến 0110 (R và B đã vàng) -> 0101 (Đường ngang L-R) -> 1111.
       let dMove: string[] = []
       if (f && r) dMove = ['D']
       else if (f && l) dMove = ['D2']
       else if (bk && l) dMove = ["D'"]
       if (dMove.length) {
-        b.push(dMove, dMove.join(' '), 'Xoay mặt dưới để đặt góc chữ L vàng về đúng hướng chuẩn bị.')
+        b.push(dMove, dMove.join(' '), {
+          vi: 'Xoay mặt dưới để đặt góc chữ L vàng về đúng hướng chuẩn bị.',
+          en: 'Turn the bottom face to align the yellow L-shape into position.',
+        })
       }
       const alg = ['F', 'L', 'D', "L'", "D'", "F'"]
-      b.push(alg, alg.join(' '), 'Dạng Chữ L — áp dụng F L D L\' D\' F\' để tiến tới dấu cộng vàng.')
+      b.push(alg, alg.join(' '), {
+        vi: "Dạng Chữ L — áp dụng F L D L' D' F' để tiến tới dấu cộng vàng.",
+        en: "L-shape pattern — apply F L D L' D' F' to advance toward the yellow cross.",
+      })
     }
   }
 
   b.endStage()
 }
 
-/** Giai đoạn 5: Khớp màu 4 cạnh vàng với 4 tâm mặt bên. */
+/** Stage 5: Align Yellow Edges */
 function solveYellowEdges(b: Builder) {
   b.beginStage(
     'yellow-edges',
-    '05. Khớp cạnh vàng',
-    'Hoán đổi các cạnh vàng bằng công thức Sune (L D L\' D L D2 L\') để cả 4 cạnh trùng màu với 4 mặt bên.',
+    { vi: '05. Khớp cạnh vàng', en: '05. Align Yellow Edges' },
+    {
+      vi: "Hoán đổi các cạnh vàng bằng công thức Sune (L D L' D L D2 L') để cả 4 cạnh trùng màu với 4 mặt bên.",
+      en: "Permute the yellow cross edges using Sune (L D L' D L D2 L') so all 4 match their side centers.",
+    },
   )
 
   const dEdges = ['DF', 'DR', 'DB', 'DL'] as const
   const matched = (s: string) => dEdges.filter((name) => isEdgeSolved(s, name))
 
-  // Xoay D để có ít nhất 2 cạnh khớp tâm
   const alignD = () => {
     let bestMove: string[] = []
     let bestCount = matched(b.state).length
@@ -451,16 +461,17 @@ function solveYellowEdges(b: Builder) {
       }
     }
     if (bestMove.length) {
-      b.push(bestMove, bestMove.join(' '), 'Xoay mặt dưới để có tối đa cạnh vàng trùng màu với tâm mặt bên.')
+      b.push(bestMove, bestMove.join(' '), {
+        vi: 'Xoay mặt dưới để có tối đa cạnh vàng trùng màu với tâm mặt bên.',
+        en: 'Turn the bottom face to match as many yellow edges as possible with their side centers.',
+      })
     }
   }
 
   alignD()
 
-  // Công thức Sune trên mặt D: L D L' D L D2 L' D giữ cố định DF và DR? Ta kiểm tra trực tiếp bằng xoay rotK!
   for (let guard = 0; guard < 4 && matched(b.state).length < 4; guard++) {
     const m = matched(b.state)
-    // Nếu 2 cạnh khớp kề nhau, thử 4 hướng xoay rotK của Sune xem hướng nào đưa thẳng về 4 cạnh khớp (sau align D)
     let chosenK = 0
     let foundDirect = false
     for (let k = 0; k < 4; k++) {
@@ -482,8 +493,14 @@ function solveYellowEdges(b: Builder) {
       alg,
       alg.join(' '),
       m.length === 2 && !foundDirect
-        ? `Hai cạnh đúng đang nằm đối diện — áp dụng Sune (${alg.join(' ')}) một lần để đưa về cặp kề nhau.`
-        : `Áp dụng công thức Sune (${alg.join(' ')}) để hoán đổi 2 cạnh vàng chưa khớp.`,
+        ? {
+            vi: `Hai cạnh đúng đang nằm đối diện — áp dụng Sune (${alg.join(' ')}) một lần để đưa về cặp kề nhau.`,
+            en: `Two opposite edges match — apply Sune (${alg.join(' ')}) once to get two adjacent matches.`,
+          }
+        : {
+            vi: `Áp dụng công thức Sune (${alg.join(' ')}) để hoán đổi 2 cạnh vàng chưa khớp.`,
+            en: `Apply Sune (${alg.join(' ')}) to swap the two unmatched yellow edges.`,
+          },
     )
     alignD()
   }
@@ -491,12 +508,15 @@ function solveYellowEdges(b: Builder) {
   b.endStage()
 }
 
-/** Giai đoạn 6: Đưa 4 góc vàng về đúng ô vị trí (chưa cần đúng hướng màu vàng). */
+/** Stage 6: Position Yellow Corners */
 function solveYellowCornerPositions(b: Builder) {
   b.beginStage(
     'yellow-corner-pos',
-    '06. Xếp vị trí góc vàng',
-    'Dùng công thức Niklas (D L D\' R\' D L\' D\' R) để xoay vòng 3 góc vàng còn lại về đúng vị trí.',
+    { vi: '06. Xếp vị trí góc vàng', en: '06. Position Yellow Corners' },
+    {
+      vi: "Dùng công thức Niklas (D L D' R' D L' D' R) để xoay vòng 3 góc vàng còn lại về đúng vị trí.",
+      en: "Cycle the yellow corners into their correct slots using Niklas (D L D' R' D L' D' R).",
+    },
   )
 
   const dCornerSlots: { slot: string; colors: [Face, Face, Face] }[] = [
@@ -509,7 +529,6 @@ function solveYellowCornerPositions(b: Builder) {
   const inPlaceCount = (s: string) =>
     dCornerSlots.filter((c) => cornerHasColors(s, c.slot, c.colors)).length
 
-  // Niklas trên mặt D: D L D' R' D L' D' R giữ cố định 1 góc và xoay vòng 3 góc còn lại
   for (let guard = 0; guard < 6 && inPlaceCount(b.state) < 4; guard++) {
     let bestK = 0
     let bestScore = -1
@@ -527,48 +546,58 @@ function solveYellowCornerPositions(b: Builder) {
       alg,
       alg.join(' '),
       inPlaceCount(b.state) === 0
-        ? `Chưa có góc vàng nào đúng vị trí — áp dụng Niklas (${alg.join(' ')}) để tạo 1 góc làm mốc.`
-        : `Giữ cố định góc đã đúng vị trí và dùng Niklas (${alg.join(' ')}) để xoay vòng 3 góc còn lại.`,
+        ? {
+            vi: `Chưa có góc vàng nào đúng vị trí — áp dụng Niklas (${alg.join(' ')}) để tạo 1 góc làm mốc.`,
+            en: `No corner is in place yet — apply Niklas (${alg.join(' ')}) to anchor one corner.`,
+          }
+        : {
+            vi: `Giữ cố định góc đã đúng vị trí và dùng Niklas (${alg.join(' ')}) để xoay vòng 3 góc còn lại.`,
+            en: `Keep the solved corner fixed and apply Niklas (${alg.join(' ')}) to cycle the other 3 corners.`,
+          },
     )
   }
 
   b.endStage()
 }
 
-/** Giai đoạn 7: Xoay đúng hướng các góc vàng và hoàn tất khối Rubik. */
+/** Stage 7: Orient Yellow Corners & Finish */
 function solveYellowCornerOrientation(b: Builder) {
   b.beginStage(
     'yellow-corner-orient',
-    '07. Xoay góc vàng & hoàn tất',
-    'Đưa từng góc chưa lật vàng về ô DFR, lặp bộ 4 nước R U R\' U\' đến khi mặt vàng hướng xuống dưới, rồi xoay lại mặt D.',
+    { vi: '07. Xoay góc vàng & hoàn tất', en: '07. Orient Corners & Finish' },
+    {
+      vi: "Đưa từng góc chưa lật vàng về ô DFR, lặp bộ 4 nước R U R' U' đến khi mặt vàng hướng xuống dưới, rồi xoay lại mặt D.",
+      en: "Bring each unoriented corner to DFR, repeat R U R' U' until yellow faces down, then align the D face.",
+    },
   )
 
-  // Lưu ý: chỉ xoay mặt D để đưa từng góc cần lật về vị trí DFR (ô 29 là mặt D của góc DFR)
   const trigger = ['R', 'U', "R'", "U'"]
 
   for (let i = 0; i < 4; i++) {
-    // Lặp R U R' U' tối đa 4 lần cho góc đang ở DFR cho tới khi ô 29 là 'D'
     for (let rep = 0; rep < 4 && b.state[29] !== 'D'; rep++) {
-      b.push(
-        trigger,
-        "R U R' U'",
-        'Lặp bộ 4 nước R U R\' U\' để xoay góc vàng tại vị trí DFR cho đến khi mặt vàng úp xuống dưới (tầng trên tạm xáo nhưng sẽ tự phục hồi).',
-      )
+      b.push(trigger, "R U R' U'", {
+        vi: "Lặp bộ 4 nước R U R' U' để xoay góc vàng tại vị trí DFR cho đến khi mặt vàng úp xuống dưới (tầng trên tạm xáo nhưng sẽ tự phục hồi).",
+        en: "Repeat R U R' U' to twist the corner at DFR until yellow faces down (the top layer temporarily scrambles and self-restores on the final corner).",
+      })
     }
     if (i < 3) {
-      // Nếu còn góc nào ở D chưa có màu vàng ở mặt D (27, 29, 33, 35)
       if (b.state[27] !== 'D' || b.state[29] !== 'D' || b.state[33] !== 'D' || b.state[35] !== 'D') {
-        b.push(['D'], 'D', 'Chỉ xoay mặt dưới (D) để đưa góc vàng tiếp theo vào vị trí DFR.')
+        b.push(['D'], 'D', {
+          vi: 'Chỉ xoay mặt dưới (D) để đưa góc vàng tiếp theo vào vị trí DFR.',
+          en: 'Turn only the bottom face (D) to bring the next unoriented corner to DFR.',
+        })
       }
     }
   }
 
-  // Xoay mặt D lần cuối để khớp toàn bộ 6 mặt
   if (b.state !== SOLVED) {
     for (const dm of [['D'], ["D'"], ['D2']]) {
       const test = dm.reduce((st, m) => applyMove(st, m), b.state)
       if (test === SOLVED) {
-        b.push(dm, dm.join(' '), 'Xoay mặt dưới lần cuối để hoàn thành toàn bộ khối Rubik!')
+        b.push(dm, dm.join(' '), {
+          vi: 'Xoay mặt dưới lần cuối để hoàn thành toàn bộ khối Rubik!',
+          en: 'Final D-layer alignment to complete the Rubik’s Cube!',
+        })
         break
       }
     }
@@ -576,9 +605,6 @@ function solveYellowCornerOrientation(b: Builder) {
 
   b.endStage()
 }
-
-// Giữ SIDE_CW được dùng để tránh cảnh báo unused nếu cần
-void SIDE_CW
 
 export function solveBeginner(start: string): SolutionResult {
   const b = new Builder(start)
@@ -593,7 +619,7 @@ export function solveBeginner(start: string): SolutionResult {
   }
 
   if (b.state !== SOLVED) {
-    throw new Error('Bộ giải Beginner chưa đưa được Rubik về trạng thái hoàn chỉnh.')
+    throw new Error('Beginner solver did not reach the solved state.')
   }
 
   return {

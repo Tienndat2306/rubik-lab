@@ -14,16 +14,17 @@ import { buildStates, invert, scrambledState } from './cube/moves'
 import { validate } from './cube/validate'
 import type { SolutionResult, SolverMode } from './cube/solution'
 import { useSolver } from './hooks/useSolver'
+import { UI, type Lang } from './i18n'
 
 const Cube3D = lazy(() => import('./components/Cube3D').then((m) => ({ default: m.Cube3D })))
 
 type Anim = { move: string; dir: 'next' | 'prev' }
 type Speed = 'slow' | 'normal' | 'fast'
 
-const SPEED_MS: Record<Speed, { anim: number; gap3d: number; gap2d: number; label: string }> = {
-  slow: { anim: 750, gap3d: 450, gap2d: 1000, label: 'Chậm' },
-  normal: { anim: 420, gap3d: 250, gap2d: 680, label: 'Vừa' },
-  fast: { anim: 190, gap3d: 110, gap2d: 360, label: 'Nhanh' },
+const SPEED_MS: Record<Speed, { anim: number; gap3d: number; gap2d: number }> = {
+  slow: { anim: 750, gap3d: 450, gap2d: 1000 },
+  normal: { anim: 420, gap3d: 250, gap2d: 680 },
+  fast: { anim: 190, gap3d: 110, gap2d: 360 },
 }
 
 function getInitialTheme(): Theme {
@@ -33,8 +34,16 @@ function getInitialTheme(): Theme {
   return 'dark'
 }
 
+function getInitialLang(): Lang {
+  if (typeof window === 'undefined') return 'vi'
+  const saved = window.localStorage.getItem('rubik-lab-lang')
+  if (saved === 'vi' || saved === 'en') return saved
+  return 'vi'
+}
+
 export default function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  const [lang, setLang] = useState<Lang>(getInitialLang)
   const [tab, setTab] = useState<AppTab>('input')
   const [solverMode, setSolverMode] = useState<SolverMode>('beginner')
   const [facelets, setFacelets] = useState(SOLVED)
@@ -52,6 +61,7 @@ export default function App() {
   const [speed, setSpeed] = useState<Speed>('normal')
   const [playing, setPlaying] = useState(false)
 
+  const t = UI[lang]
   const { solve, ready } = useSolver()
   const moves = useMemo(() => solution?.moves ?? [], [solution])
   const n = moves.length
@@ -63,10 +73,24 @@ export default function App() {
     window.localStorage.setItem('rubik-lab-theme', theme)
   }, [theme])
 
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.title = UI[lang].appTitle
+    window.localStorage.setItem('rubik-lab-lang', lang)
+  }, [lang])
+
   const toggleTheme = useCallback(
-    () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+    () => setTheme((cur) => (cur === 'dark' ? 'light' : 'dark')),
     [],
   )
+
+  const toggleLang = useCallback(() => {
+    setLang((cur) => {
+      const next: Lang = cur === 'vi' ? 'en' : 'vi'
+      setErrors((prev) => (prev.length > 0 ? validate(facelets, next).errors : prev))
+      return next
+    })
+  }, [facelets])
 
   /* ── Nhập màu kèm Undo / Redo ── */
   const updateFacelets = useCallback((next: string) => {
@@ -117,7 +141,7 @@ export default function App() {
 
   const runSolve = useCallback(
     async (targetMode: SolverMode) => {
-      const v = validate(facelets)
+      const v = validate(facelets, lang)
       setErrors(v.errors)
       if (!v.ok) return
       setLoading(true)
@@ -135,7 +159,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [facelets, solve],
+    [facelets, lang, solve],
   )
 
   const switchSolveModeInPlace = async (nextMode: SolverMode) => {
@@ -184,15 +208,13 @@ export default function App() {
     }
   }
 
-  // Tự động phát theo tốc độ đang chọn
   useEffect(() => {
     if (!playing || anim || step >= n || tab !== 'solve') return
     const delay = view === '3d' ? SPEED_MS[speed].gap3d : SPEED_MS[speed].gap2d
-    const t = setTimeout(() => go('next'), delay)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => go('next'), delay)
+    return () => clearTimeout(timer)
   }, [playing, anim, step, n, view, speed, tab, go])
 
-  // Phím tắt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (tab === 'solve') {
@@ -224,16 +246,19 @@ export default function App() {
         canGuide={solution !== null}
         theme={theme}
         onToggleTheme={toggleTheme}
+        lang={lang}
+        onToggleLang={toggleLang}
         ready={ready}
       />
 
       {tab === 'guide' ? (
-        <GuideView />
+        <GuideView lang={lang} />
       ) : tab === 'practice' ? (
-        <PracticeView />
+        <PracticeView lang={lang} />
       ) : (
         <>
           <Sidebar
+            lang={lang}
             mode={tab}
             step={target}
             total={n}
@@ -243,10 +268,10 @@ export default function App() {
             {tab === 'input' && (
               <div className="side-section">
                 <div className="side-title">
-                  <span className="side-title-left">Bảng màu</span>
-                  <small>phím 1–6</small>
+                  <span className="side-title-left">{t.paletteTitle}</span>
+                  <small>{t.paletteShortcut}</small>
                 </div>
-                <Palette brush={brush} onBrush={setBrush} counts={counts} />
+                <Palette lang={lang} brush={brush} onBrush={setBrush} counts={counts} />
               </div>
             )}
           </Sidebar>
@@ -256,19 +281,19 @@ export default function App() {
               <div className="viz-head">
                 <h1>
                   {tab === 'input'
-                    ? 'Nhập màu Rubik'
+                    ? t.inputHeading
                     : solution?.mode === 'beginner'
-                      ? 'Học giải Rubik (7 giai đoạn)'
-                      : 'Lời giải tối ưu (Kociemba)'}
+                      ? t.solveBeginnerHeading
+                      : t.solveKociembaHeading}
                 </h1>
                 <div className="viz-meta">
                   {tab === 'input' ? (
                     <span className="stage-tag">
-                      <b>01</b> Sơ đồ 6 mặt
+                      <b>01</b> {t.stageTagNet}
                     </span>
                   ) : (
                     <>
-                      <div className="seg" role="group" aria-label="Thuật toán giải">
+                      <div className="seg" role="group" aria-label="Solver mode">
                         <button
                           className={solverMode === 'beginner' ? 'on' : ''}
                           disabled={loading}
@@ -285,15 +310,15 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="seg" role="group" aria-label="Tốc độ xoay">
+                      <div className="seg" role="group" aria-label="Rotation speed">
                         {(['slow', 'normal', 'fast'] as Speed[]).map((sp) => (
                           <button
                             key={sp}
                             className={speed === sp ? 'on' : ''}
                             onClick={() => setSpeed(sp)}
-                            title={`Tốc độ xoay: ${SPEED_MS[sp].label}`}
+                            title={t.speedTitle(t.speed[sp])}
                           >
-                            {SPEED_MS[sp].label}
+                            {t.speed[sp]}
                           </button>
                         ))}
                       </div>
@@ -303,10 +328,10 @@ export default function App() {
                         onClick={() => setPlaying((p) => !p)}
                         disabled={n === 0}
                       >
-                        {playing ? 'Tạm dừng' : 'Tự động phát'}
+                        {playing ? t.pause : t.autoplay}
                       </button>
 
-                      <div className="seg" role="group" aria-label="Chế độ xem">
+                      <div className="seg" role="group" aria-label="View mode">
                         <button className={view === '3d' ? 'on' : ''} onClick={() => setView('3d')}>
                           3D
                         </button>
@@ -328,10 +353,10 @@ export default function App() {
               <div className="viz">
                 {tab === 'input' ? (
                   <div className="net-wrap">
-                    <CubeNet2D state={facelets} editable onPaint={paint} />
+                    <CubeNet2D state={facelets} editable onPaint={paint} lang={lang} />
                   </div>
                 ) : view === '3d' ? (
-                  <Suspense fallback={<div className="viz-loading">Đang tải khối Rubik 3D...</div>}>
+                  <Suspense fallback={<div className="viz-loading">{t.loading3d}</div>}>
                     <Cube3D
                       state={shown}
                       move={anim?.move ?? null}
@@ -341,18 +366,19 @@ export default function App() {
                   </Suspense>
                 ) : (
                   <div className="net-wrap">
-                    <CubeNet2D state={shown} />
+                    <CubeNet2D state={shown} lang={lang} />
                   </div>
                 )}
               </div>
             </div>
 
-            {tab === 'solve' && <Stepper moves={moves} target={target} onJump={jump} />}
+            {tab === 'solve' && <Stepper lang={lang} moves={moves} target={target} onJump={jump} />}
           </section>
 
           <aside className="right">
             {tab === 'input' ? (
               <ValidationPanel
+                lang={lang}
                 errors={errors}
                 loading={loading}
                 ready={ready}
@@ -375,6 +401,7 @@ export default function App() {
             ) : (
               <>
                 <StepCard
+                  lang={lang}
                   index={target}
                   moves={moves}
                   steps={solution?.steps}
@@ -384,6 +411,7 @@ export default function App() {
                 />
                 {n > 0 && (
                   <MoveList
+                    lang={lang}
                     moves={moves}
                     steps={solution?.steps}
                     stages={solution?.stages}
@@ -393,13 +421,13 @@ export default function App() {
                 )}
                 <section className="card">
                   <div className="card-head">
-                    <h3>Trạng thái hiện tại</h3>
+                    <h3>{t.currentState}</h3>
                     <span className="badge">
                       {target}/{n}
                     </span>
                   </div>
                   <div className="mini-net">
-                    <CubeNet2D state={states[target]} cell={22} />
+                    <CubeNet2D state={states[target]} cell={22} lang={lang} />
                   </div>
                 </section>
               </>

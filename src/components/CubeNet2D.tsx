@@ -1,4 +1,5 @@
 import { COLOR_HEX, FACES, isCenter, type Face } from '../cube/facelets'
+import { UI, type Lang } from '../i18n'
 
 const FACE_POS: Record<Face, [number, number]> = {
   U: [3, 0], L: [0, 3], F: [3, 3], R: [6, 3], B: [9, 3], D: [3, 6],
@@ -9,9 +10,10 @@ type Props = {
   editable?: boolean
   onPaint?: (index: number) => void
   cell?: number
+  lang?: Lang
 }
 
-export function CubeNet2D({ state, editable = false, onPaint, cell = 40 }: Props) {
+export function CubeNet2D({ state, editable = false, onPaint, cell = 40, lang = 'vi' }: Props) {
   const gap = 3
   return (
     <svg
@@ -19,7 +21,7 @@ export function CubeNet2D({ state, editable = false, onPaint, cell = 40 }: Props
       width="100%"
       style={{ touchAction: 'none', userSelect: 'none' }}
       role="img"
-      aria-label="Sơ đồ trải phẳng 6 mặt Rubik"
+      aria-label={UI[lang].netAriaLabel}
     >
       {FACES.map((face, fi) => {
         const [fx, fy] = FACE_POS[face]

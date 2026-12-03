@@ -1,17 +1,19 @@
+import type { LocalizedText } from '../i18n'
+
 export type SolverMode = 'kociemba' | 'beginner'
 
 export type SolutionStep = {
   move: string
   stageIndex: number
   formula?: string
-  reason?: string
+  reason?: LocalizedText
 }
 
 export type SolutionStage = {
   id: string
   index: number
-  title: string
-  goal: string
+  title: LocalizedText
+  goal: LocalizedText
   startStep: number // 0-based index into steps
   endStep: number   // exclusive index into steps
 }

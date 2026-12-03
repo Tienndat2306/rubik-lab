@@ -1,6 +1,8 @@
 import type { SolverMode } from '../cube/solution'
+import { UI, type Lang } from '../i18n'
 
 type Props = {
+  lang: Lang
   errors: string[]
   loading: boolean
   ready: boolean
@@ -16,6 +18,7 @@ type Props = {
 }
 
 export function ValidationPanel({
+  lang,
   errors,
   loading,
   ready,
@@ -29,21 +32,22 @@ export function ValidationPanel({
   onReset,
   onScramble,
 }: Props) {
+  const t = UI[lang]
   const canSolve = !loading && (solverMode === 'beginner' || ready)
 
   return (
     <section className="card step">
       <header>
-        <span className="kicker">BƯỚC 1 / 3</span>
-        <span className="badge">NHẬP MÀU</span>
+        <span className="kicker">{t.valKicker}</span>
+        <span className="badge">{t.valBadge}</span>
       </header>
-      <h2>Tô màu Rubik hiện tại</h2>
+      <h2>{t.valTitle}</h2>
       <p>
-        Chọn màu ở bảng bên trái (hoặc nhấn phím <kbd>1</kbd>–<kbd>6</kbd>) rồi bấm hoặc kéo chuột
-        trên sơ đồ 6 mặt. Ô tâm có chữ là cố định.
+        {t.valDescPrefix} <kbd>1</kbd>–<kbd>6</kbd>
+        {t.valDescSuffix}
       </p>
 
-      <div className="mode-picker" role="radiogroup" aria-label="Chọn chế độ giải">
+      <div className="mode-picker" role="radiogroup" aria-label={t.modeBeginnerTitle}>
         <button
           type="button"
           className={'mode-opt' + (solverMode === 'beginner' ? ' on' : '')}
@@ -51,10 +55,10 @@ export function ValidationPanel({
           aria-pressed={solverMode === 'beginner'}
         >
           <div className="mode-opt-head">
-            <strong>Học giải (Beginner)</strong>
-            <span className="badge">7 giai đoạn</span>
+            <strong>{t.modeBeginnerTitle}</strong>
+            <span className="badge">{t.modeBeginnerBadge}</span>
           </div>
-          <small>Giải từng tầng có giải thích công thức, dễ hiểu cho người mới.</small>
+          <small>{t.modeBeginnerDesc}</small>
         </button>
 
         <button
@@ -64,10 +68,10 @@ export function ValidationPanel({
           aria-pressed={solverMode === 'kociemba'}
         >
           <div className="mode-opt-head">
-            <strong>Giải nhanh (Kociemba)</strong>
-            <span className="badge">~20 nước</span>
+            <strong>{t.modeKociembaTitle}</strong>
+            <span className="badge">{t.modeKociembaBadge}</span>
           </div>
-          <small>Tối ưu số nước đi ngắn nhất để hoàn thành nhanh.</small>
+          <small>{t.modeKociembaDesc}</small>
         </button>
       </div>
 
@@ -80,10 +84,10 @@ export function ValidationPanel({
           </svg>
         </span>
         <div className="tip-body">
-          <b>CÁCH CẦM RUBIK</b>
+          <b>{t.holdTipTitle}</b>
           <span>
-            Giữ <strong>tâm trắng hướng lên trên</strong> và{' '}
-            <strong>tâm xanh lá hướng về phía bạn</strong> khi đọc màu từng mặt.
+            {t.holdTip1} <strong>{t.holdTipWhite}</strong> {t.holdTipAnd}{' '}
+            <strong>{t.holdTipGreen}</strong> {t.holdTipEnd}
           </span>
         </div>
       </div>
@@ -97,30 +101,30 @@ export function ValidationPanel({
       )}
 
       <div className="actions">
-        <button className="btn sm" onClick={onUndo} disabled={!canUndo} title="Hoàn tác (Ctrl+Z)">
-          ↶ Hoàn tác
+        <button className="btn sm" onClick={onUndo} disabled={!canUndo} title="Ctrl+Z">
+          {t.undo}
         </button>
-        <button className="btn sm" onClick={onRedo} disabled={!canRedo} title="Làm lại (Ctrl+Y)">
-          ↷ Làm lại
+        <button className="btn sm" onClick={onRedo} disabled={!canRedo} title="Ctrl+Y">
+          {t.redo}
         </button>
       </div>
       <div className="actions" style={{ marginTop: 8 }}>
         <button className="btn" style={{ flex: 1 }} onClick={onReset}>
-          Đặt lại
+          {t.reset}
         </button>
         <button className="btn" style={{ flex: 1 }} onClick={onScramble}>
-          Xáo ngẫu nhiên
+          {t.scramble}
         </button>
       </div>
       <div className="actions" style={{ marginTop: 10 }}>
         <button className="btn primary" disabled={!canSolve} onClick={onSolve}>
           {!canSolve && !loading
-            ? 'Đang khởi tạo bộ giải...'
+            ? t.solverInit
             : loading
-              ? 'Đang tìm lời giải...'
+              ? t.solving
               : solverMode === 'beginner'
-                ? 'Giải theo 7 giai đoạn →'
-                : 'Giải nhanh (~20 nước) →'}
+                ? t.solveBeginnerBtn
+                : t.solveKociembaBtn}
         </button>
       </div>
     </section>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CubeNet2D } from './CubeNet2D'
 import { SOLVED } from '../cube/facelets'
 import { applyMove, generateScramble } from '../cube/moves'
+import { UI, type Lang } from '../i18n'
 
 type SolveRecord = {
   id: number
@@ -34,7 +35,6 @@ function formatTime(ms: number): string {
   return secs.toFixed(2)
 }
 
-/** Tính trung bình chuẩn WCA (bỏ lần nhanh nhất và chậm nhất trong N lần gần nhất). */
 function trimmedAvg(records: SolveRecord[], n: number): number | null {
   if (records.length < n) return null
   const slice = records.slice(0, n).map((r) => r.ms).sort((a, b) => a - b)
@@ -42,7 +42,8 @@ function trimmedAvg(records: SolveRecord[], n: number): number | null {
   return middle.reduce((a, b) => a + b, 0) / middle.length
 }
 
-export function PracticeView() {
+export function PracticeView({ lang }: { lang: Lang }) {
+  const t = UI[lang]
   const [scrambleMoves, setScrambleMoves] = useState<string[]>(() => generateScramble(20))
   const [records, setRecords] = useState<SolveRecord[]>(loadRecords)
   const [running, setRunning] = useState(false)
@@ -98,7 +99,6 @@ export function PracticeView() {
     return () => cancelAnimationFrame(rafRef.current)
   }, [running])
 
-  // Phím Space để Bắt đầu / Dừng đồng hồ
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !e.repeat) {
@@ -132,26 +132,26 @@ export function PracticeView() {
                 <path d="M12 9v4l2 2" />
                 <path d="M5 3 2 6M22 6l-3-3M9 2h6" />
               </svg>
-              Thống kê luyện tập
+              {t.practiceStats}
             </span>
-            <small>{records.length} lần</small>
+            <small>{t.solvesCount(records.length)}</small>
           </div>
 
           <div className="stat-grid">
             <div className="stat-box">
-              <span className="kicker">TỐT NHẤT (PB)</span>
+              <span className="kicker">{t.pbLabel}</span>
               <strong>{best !== null ? formatTime(best) : '--'}</strong>
             </div>
             <div className="stat-box">
-              <span className="kicker">TB 5 (Ao5)</span>
+              <span className="kicker">{t.ao5Label}</span>
               <strong>{ao5 !== null ? formatTime(ao5) : '--'}</strong>
             </div>
             <div className="stat-box">
-              <span className="kicker">TB 12 (Ao12)</span>
+              <span className="kicker">{t.ao12Label}</span>
               <strong>{ao12 !== null ? formatTime(ao12) : '--'}</strong>
             </div>
             <div className="stat-box">
-              <span className="kicker">TỔNG SỐ LẦN</span>
+              <span className="kicker">{t.totalSolvesLabel}</span>
               <strong>{records.length}</strong>
             </div>
           </div>
@@ -159,11 +159,11 @@ export function PracticeView() {
 
         <div className="side-section">
           <div className="side-title">
-            <span className="side-title-left">Xem trước scramble</span>
+            <span className="side-title-left">{t.scramblePreview}</span>
             <small>2D</small>
           </div>
           <div className="mini-net" style={{ marginTop: 0 }}>
-            <CubeNet2D state={previewState} cell={20} />
+            <CubeNet2D state={previewState} cell={20} lang={lang} />
           </div>
         </div>
       </aside>
@@ -171,16 +171,16 @@ export function PracticeView() {
       <section className="center">
         <div className="card viz-card">
           <div className="viz-head">
-            <h1>Đồng hồ luyện tập</h1>
+            <h1>{t.timerHeading}</h1>
             <div className="viz-meta">
               <button className="btn sm" onClick={nextScramble} disabled={running}>
-                Đổi chuỗi xáo trộn
+                {t.newScramble}
               </button>
             </div>
           </div>
 
           <div className="scramble-banner">
-            <span className="kicker">CHUỖI XÁO TRỘN (20 NƯỚC)</span>
+            <span className="kicker">{t.scrambleBanner}</span>
             <div className="scramble-text">{scrambleText}</div>
           </div>
 
@@ -189,14 +189,14 @@ export function PracticeView() {
               {formatTime(elapsed)}
             </div>
             <p className="timer-hint">
-              Nhấn <kbd>Space</kbd> hoặc bấm nút bên dưới để {running ? 'dừng' : 'bắt đầu'} tính giờ
+              {t.timerHintPrefix} <kbd>Space</kbd> {running ? t.timerHintStop : t.timerHintStart}
             </p>
             <button
               className={'btn' + (running ? '' : ' primary')}
               style={{ minWidth: 200, flex: 'none' }}
               onClick={toggleTimer}
             >
-              {running ? 'Dừng đồng hồ (Space)' : 'Bắt đầu giải (Space)'}
+              {running ? t.stopTimerBtn : t.startTimerBtn}
             </button>
           </div>
         </div>
@@ -205,22 +205,17 @@ export function PracticeView() {
       <aside className="right">
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="card-head">
-            <h3>Lịch sử thành tích</h3>
+            <h3>{t.historyTitle}</h3>
             {records.length > 0 && (
-              <button
-                className="btn sm"
-                onClick={() => setRecords([])}
-                disabled={running}
-              >
-                Xóa tất cả
+              <button className="btn sm" onClick={() => setRecords([])} disabled={running}>
+                {t.clearAll}
               </button>
             )}
           </div>
 
           {records.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13.5 }}>
-              Chưa có lượt giải nào. Hãy xáo Rubik theo chuỗi phía bên trái rồi nhấn{' '}
-              <kbd>Space</kbd> để bấm giờ!
+              {t.historyEmptyPrefix} <kbd>Space</kbd> {t.historyEmptySuffix}
             </p>
           ) : (
             <ol className="history-list">
@@ -234,8 +229,8 @@ export function PracticeView() {
                   <button
                     className="del-btn"
                     onClick={() => deleteRecord(r.id)}
-                    aria-label="Xóa lượt này"
-                    title="Xóa lượt này"
+                    aria-label={t.deleteSolveAria}
+                    title={t.deleteSolveAria}
                   >
                     ×
                   </button>

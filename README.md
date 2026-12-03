@@ -56,8 +56,8 @@ Cube Lab runs entirely in the browser with no backend required—offloading Koci
 ### 5. Beginner Formulas & Rules Guide
 - Built-in learning tab covering cube anatomy, standard orientation, WCA move notation, the 7-stage roadmap, and the 7 core beginner formulas—each with a **Live 3D Simulation** button.
 
-### 6. Dark & Light Themes
-- Dual-theme design system (`dark` and `light` modes) persisted automatically in `localStorage`.
+### 6. Dark / Light Themes & Bilingual UI (VI / EN)
+- Dual-theme design system (`dark` and `light` modes) and instant **Vietnamese / English (`VI` / `EN`)** language switching directly from the top bar, both persisted automatically in `localStorage`.
 
 ---
 

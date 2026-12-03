@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { describeMove } from '../cube/notation'
 import type { SolutionStage, SolutionStep } from '../cube/solution'
+import { UI, tText, type Lang } from '../i18n'
 
 type Props = {
+  lang: Lang
   moves: string[]
   steps?: SolutionStep[]
   stages?: SolutionStage[]
@@ -10,7 +12,8 @@ type Props = {
   onJump: (k: number) => void
 }
 
-export function MoveList({ moves, steps = [], stages = [], target, onJump }: Props) {
+export function MoveList({ lang, moves, steps = [], stages = [], target, onJump }: Props) {
+  const t = UI[lang]
   const activeRef = useRef<HTMLLIElement | null>(null)
   const showStageHeaders = stages.length > 1
 
@@ -30,9 +33,9 @@ export function MoveList({ moves, steps = [], stages = [], target, onJump }: Pro
             <line x1="3" y1="12" x2="3.01" y2="12" />
             <line x1="3" y1="18" x2="3.01" y2="18" />
           </svg>
-          Chuỗi nước đi
+          {t.moveListTitle}
         </h3>
-        <span className="kicker">{moves.length} NƯỚC</span>
+        <span className="kicker">{t.movesCount(moves.length)}</span>
       </div>
       <ol className="moves">
         {moves.map((m, i) => {
@@ -46,7 +49,7 @@ export function MoveList({ moves, steps = [], stages = [], target, onJump }: Pro
 
           return (
             <div key={i}>
-              {header && <div className="move-stage-sep">{header.title}</div>}
+              {header && <div className="move-stage-sep">{tText(header.title, lang)}</div>}
               <li
                 ref={isCurrent ? activeRef : null}
                 className={isCurrent ? 'on' : ''}
@@ -54,7 +57,7 @@ export function MoveList({ moves, steps = [], stages = [], target, onJump }: Pro
               >
                 <span className="no">{i + 1}</span>
                 <span className="mv">{m}</span>
-                <span className="desc">{'// ' + describeMove(m).title}</span>
+                <span className="desc">{'// ' + describeMove(m, lang).title}</span>
               </li>
             </div>
           )

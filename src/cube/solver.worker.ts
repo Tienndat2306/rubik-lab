@@ -36,8 +36,14 @@ self.onmessage = (e: MessageEvent) => {
             {
               id: 'kociemba',
               index: 1,
-              title: '01. Lời giải tối ưu (Kociemba)',
-              goal: 'Thuật toán hai pha Kociemba tìm chuỗi nước đi ngắn nhất (~20 nước) để đưa toàn bộ khối Rubik về trạng thái hoàn chỉnh.',
+              title: {
+                vi: '01. Lời giải tối ưu (Kociemba)',
+                en: '01. Optimal Solution (Kociemba)',
+              },
+              goal: {
+                vi: 'Thuật toán hai pha Kociemba tìm chuỗi nước đi ngắn nhất (~20 nước) để đưa toàn bộ khối Rubik về trạng thái hoàn chỉnh.',
+                en: 'Two-Phase Kociemba algorithm computes a near-optimal short sequence (~20 moves) to solve the cube.',
+              },
               startStep: 0,
               endStep: moves.length,
             },
